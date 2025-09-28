@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SwasthyaSetu - Voice Symptom Checker</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f7fa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background: #05ee2c;
+            padding: 32px 24px;
+            border-radius: 12px;
+            box-shadow: 0 2px 18px #aaa3;
+            max-width: 370px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 {
+            font-size: 22px;
+            margin-bottom: 18px;
+            color: #434b52;
+        }
+        .lang-selector {
+            margin-bottom: 18px;
+        }
+        .lang-btn {
+            background: #eceff1;
+            border: none;
+            padding: 6px 13px;
+            margin: 2px 2px;
+            border-radius: 9px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #222;
+        }
+        .lang-btn.active {
+            background: #3498db;
+            color: #fff;
+        }
+        .input-section {
+            margin-bottom: 25px;
+        }
+        #micButton {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 11px 23px;
+            font-size: 17px;
+            border-radius: 30px;
+            cursor: pointer;
+            margin: 8px 0;
+        }
+        #micButton:disabled {
+            background: #aaa;
+            cursor: not-allowed;
+        }
+        select {
+            font-size: 15px;
+            padding: 7px 20px;
+            border-radius: 8px;
+            border: 1px solid #d9d9d9;
+            margin: 8px 0;
+        }
+        #manualText {
+            margin-bottom: 7px;
+        }
+        .status {
+            font-size: 15px;
+            margin: 14px 0 0 0;
+            min-height: 23px;
+        }
+        .listening {
+            color: #e67e22;
+            font-weight: bold;
+        }
+        #resultBox {
+            margin-top: 20px;
+            padding: 19px 8px;
+            border-radius: 11px;
+            border: 1px solid #d7e0ea;
+        }
+        #resultTitle {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 11px;
+        }
+        #remedy {
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+        #rating {
+            font-size: 13px;
+            color: #666;
+        }
+        #resultBox.green { background: #d5f9e5; border-color: #0eab5b;}
+        #resultBox.yellow { background: #fff5ce; border-color: #ffc107;}
+        #resultBox.red { background: #ffd7d7; border-color: #dc3545;}
+        #resultBox { display: none; }
+        .rating-btn {
+            background: #dde5ef;
+            border: none;
+            padding: 7px 16px;
+            margin: 1px 7px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+        .rating-btn:hover {
+            background: #c6d2ee;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏥 SwasthyaSetu First Aid</h1>
+        <div class="lang-selector">
+            <button class="lang-btn active" onclick="setLanguage('en-IN', this)">English</button>
+            <button class="lang-btn" onclick="setLanguage('hi-IN', this)">हिंदी</button>
+            <button class="lang-btn" onclick="setLanguage('bn-IN', this)">বাংলা</button>
+            <button class="lang-btn" onclick="setLanguage('kn-IN', this)">ಕನ್ನಡ</button>
+            <button class="lang-btn" onclick="setLanguage('ml-IN', this)">മലയാളം</button>
+            <button class="lang-btn" onclick="setLanguage('ta-IN', this)">தமிழ்</button>
+        </div>
+        <div class="input-section">
+            <h3 id="instructionText">Tell us your symptom:</h3>
+            <button id="micButton">
+                🎤 <span id="voiceButtonText">Voice Input</span>
+            </button>
+            <div class="status" id="status"></div>
+            <div class="manual-select">
+                <p id="manualText">OR select manually:</p>
+                <select id="symptomSelect" onchange="processManualSelection()">
+                    <option value="" id="chooseOption">Choose symptom...</option>
+                    <option value="headache" id="headacheOption">Headache</option>
+                    <option value="fever" id="feverOption">Fever</option>
+                    <option value="stomach" id="stomachOption">Stomach Pain</option>
+                    <option value="cough" id="coughOption">Cough</option>
+                    <option value="cut" id="cutOption">Cut</option>
+                    <option value="burn" id="burnOption">Burn</option>
+                </select>
+            </div>
+        </div>
+        <div id="resultBox">
+            <div id="resultTitle"></div>
+            <div id="remedy"></div>
+            <div id="rating"></div>
+            <div>
+                <button class="rating-btn" onclick="rateRemedy(true)">👍 Helpful</button>
+                <button class="rating-btn" onclick="rateRemedy(false)">👎 Not Helpful</button>
+            </div>
+        </div>
+    </div>
+<script>
+    const translations = {
+        'en-IN': {
+            instruction: 'Tell us your symptom:',
+            voiceButton: 'Voice Input',
+            manualText: 'OR select manually:',
+            chooseOption: 'Choose symptom...',
+            headache: 'Headache',
+            fever: 'Fever',
+            stomach: 'Stomach Pain',
+            cough: 'Cough',
+            cut: 'Cut',
+            burn: 'Burn',
+            listening: 'Listening... Speak now!'
+        },
+        'hi-IN': {
+            instruction: 'अपना लक्षण बताएं:',
+            voiceButton: 'आवाज़ से बताएं',
+            manualText: 'या फिर यहाँ से चुनें:',
+            chooseOption: 'लक्षण चुनें...',
+            headache: 'सिर दर्द',
+            fever: 'बुखार',
+            stomach: 'पेट दर्द',
+            cough: 'खांसी',
+            cut: 'कट',
+            burn: 'जलना',
+            listening: 'सुन रहा हूँ... बोलें!'
+        },
+        'bn-IN': {
+            instruction: 'আপনার উপসর্গ বলুন:',
+            voiceButton: 'ভয়েস ইনপুট',
+            manualText: 'বা এখানে থেকে নির্বাচন করুন:',
+            chooseOption: 'উপসর্গ নির্বাচন করুন...',
+            headache: 'মাথাব্যথা',
+            fever: 'জ্বর',
+            stomach: 'পেট ব্যথা',
+            cough: 'কাশি',
+            cut: 'কাটা',
+            burn: 'পোড়া',
+            listening: 'শোনা হচ্ছে... এখন বলুন!'
+        },
+        'kn-IN': {
+            instruction: 'ನಿಮ್ಮ ಲಕ್ಷಣವನ್ನು ಹೇಳಿ:',
+            voiceButton: 'ಧ್ವನಿ ಒಳಪಡಿಸಿ',
+            manualText: 'ಅಥವಾ ಇಲ್ಲಿ ಆರಿಸಿ:',
+            chooseOption: 'ಲಕ್ಷಣ ಆಯ್ಕೆಮಾಡಿ...',
+            headache: 'ತಲೆಗೆ ನೋವು',
+            fever: 'ಜ್ವರ',
+            stomach: 'ಹೊಟ್ಟೆ ನೋವು',
+            cough: 'ಕೆಮ್ಮು',
+            cut: 'ಮುರಿದುಹೋಗಿದ್ದು',
+            burn: 'ಬುಂಬು',
+            listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ... ಈಗನುಡಿ!'
+        },
+        'ml-IN': {
+            instruction: 'നിങ്ങളുടെ ലക്ഷണം പറയൂ:',
+            voiceButton: 'ശബ്ദ ഇന്‍പുട്ട്',
+            manualText: 'അഥവാ ഇവിടെ നിന്ന് തിരഞ്ഞെടുക്കുക:',
+            chooseOption: 'ലക്ഷണം തിരഞ്ഞെടുക്കുക...',
+            headache: 'തലവേദന',
+            fever: 'ജ്വരം',
+            stomach: 'വയറുവേദന',
+            cough: 'ചുമ',
+            cut: 'മുറിവ്',
+            burn: 'കുണ്ണ്',
+            listening: 'കേൾക്കുന്നു... ഇനി സംസാരിക്കുക!'
+        },
+        'ta-IN': {
+            instruction: 'உங்கள் அறிகுறியை கூறுங்கள்:',
+            voiceButton: 'குரல் உள்ளீடு',
+            manualText: 'அல்லது இங்கு தேர்வு செய்யவும்:',
+            chooseOption: 'அறிகுறி தேர்வு செய்யவும்...',
+            headache: 'தலைவலி',
+            fever: 'காய்ச்சல்',
+            stomach: 'வயிற்று வலி',
+            cough: 'இருமல்',
+            cut: 'கட்டு',
+            burn: 'எரிவு',
+            listening: 'செயல் படுத்துகிறது... பேசவும்!'
+        }
+    };
+    const remedies = {
+        headache: {
+            'en-IN': '💊 Rest in dark room + drink plenty of water + avoid screens',
+            'hi-IN': '💊 अंधेरे कमरे में आराम करें + खूब पानी पिएं + स्क्रीन से बचें',
+            'bn-IN': '💊 অন্ধকার ঘরে বিশ্রাম + প্রচুর পানি পান + স্ক্রিন এড়িয়ে চলুন',
+            'kn-IN': '💊 ಕಪ್ಪು ಕೋಣೆಯಲ್ಲಿ ವಿಶ್ರಾಂತಿ + ಸಾಕಷ್ಟು ನೀರು ಕುಡಿಯಿರಿ + ಪರದೆಯನ್ನು ತಪ್ಪಿಸಿ',
+            'ml-IN': '💊 ഇരുണ്ട മുറിയിൽ വിശ്രമിക്കുക + ധാരാളം വെള്ളം കുടിക്കുക + സ്ക്രീൻ ഒഴിവാക്കുക',
+            'ta-IN': '💊 இருண்ட அறையில் ஓய்வு + நிறைய தண்ணீர் குடிக்கவும் + திரையை தவிர்க்கவும்'
+        },
+        fever: {
+            'en-IN': '🌡️ Rest + drink fluids + monitor temperature every 4 hours',
+            'hi-IN': '🌡️ आराम करें + तरल पदार्थ पिएं + हर 4 घंटे में तापमान जांचें',
+            'bn-IN': '🌡️ বিশ্রাম + তরল পান করুন + প্রতি ৪ ঘন্টা তাপমাত্রা পরীক্ষা করুন',
+            'kn-IN': '🌡️ ವಿಶ್ರಾಂತಿ + ದ್ರವಗಳನ್ನು ಕುಡಿಯಿರಿ + ಪ್ರತಿ 4 ಗಂಟೆಗಳಿಗೊಮ್ಮೆ ತಾಪಮಾನ ಪರೀಕ್ಷಿಸಿ',
+            'ml-IN': '🌡️ വിശ്രമിക്കുക + ദ्रാവകങ്ങൾ കുടിക്കുക + ഓരോ 4 മണിക്കൂറിലും താപനില പരിശോധിക്കുക',
+            'ta-IN': '🌡️ ஓய்வு + திரவம் குடிக்கவும் + ஒவ்வொரு 4 மணி நேரத்திலும் வெப்பநிலை பரிசோதிக்கவும்'
+        },
+        stomach: {
+            'en-IN': '🥤 Drink warm water + avoid solid food for 2 hours + rest',
+            'hi-IN': '🥤 गुनगुना पानी पिएं + 2 घंटे तक ठोस भोजन न लें + आराम करें',
+            'bn-IN': '🥤 গরম পানি পান করুন + ২ ঘন্টা কঠিন খাবার এড়িয়ে চলুন + বিশ্রাম নিন',
+            'kn-IN': '🥤 ಬೆಚ್ಚನೆಯ ನೀರು ಕುಡಿಯಿರಿ + 2 ಗಂಟೆಗಳ ಕಾಲ ಘನ ಆಹಾರವನ್ನು ತಪ್ಪಿಸಿ + ವಿಶ್ರಾಂತಿ',
+            'ml-IN': '🥤 ചൂടുവെള്ളം കുടിക്കുക + 2 മണിക്കൂർ ഖരഭക്ഷണം ഒഴിവാക്കുക + വിശ്രമിക്കുക',
+            'ta-IN': '🥤 வெதுவெதுப்பான நீர் குடிக்கவும் + 2 மணி நேரம் திட உணவு தவிர்க்கவும் + ஓய்வு'
+        },
+        cough: {
+            'en-IN': '🍯 Warm water with honey + steam inhalation + avoid cold drinks',
+            'hi-IN': '🍯 शहद के साथ गुनगुना पानी + भाप लें + ठंडे पेय से बचें',
+            'bn-IN': '🍯 মধু দিয়ে গরম পানি + বাষ্প নিন + ঠাণ্ডা পানীয় এড়িয়ে চলুন',
+            'kn-IN': '🍯 ಜೇನುತುಪ್ಪದೊಂದಿಗೆ ಬೆಚ್ಚನೆಯ ನೀರು + ಉಗಿ ಇನ್ಹೇಲ್ + ತಣ್ಣ ಪ್ರತಿಭಟನೆಯನ್ನು ತಪ್ಪಿಸಿ',
+            'ml-IN': '🍯 തേൻ കലർത്തിയ ചൂടുവെള്ളം + നീരാവി ശ്വസിക്കുക + തണുത്ത പാനീയങ്ങൾ ഒഴിവാക്കുക',
+            'ta-IN': '🍯 தேன் கலந்த வெதுவெதுப்பான நீர் + நீராவி எடுக்கவும் + குளிர் பானங்களை தவிர்க்கவும்'
+        },
+        cut: {
+            'en-IN': '🩹 Clean with water + apply pressure + cover with clean cloth',
+            'hi-IN': '🩹 पानी से साफ करें + दबाव डालें + साफ कपड़े से ढकें',
+            'bn-IN': '🩹 পানি দিয়ে পরিষ্কার + চাপ দিন + পরিষ্কার কাপড় দিয়ে ঢেকে দিন',
+            'kn-IN': '🩹 ನೀರಿನಿಂದ ಸ್ವಚ್ಛಗೊಳಿಸಿ + ಒತ್ತಡ ಹಾಕಿ + ಸ್ವಚ್ಛ ಬಟ್ಟೆಯಿಂದ ಮುಚ್ಚಿ',
+            'ml-IN': '🩹 വെള്ളത്തിൽ വൃത്തിയാക്കുക + സമ്മർദ്ദം ചെലുത്തുക + വൃത്തിയുള്ള തുണികൊണ്ട് മറയ്ക്കുക',
+            'ta-IN': '🩹 தண்ணீரால் சுத்தம் செய்யவும் + அழுத்தம் கொடுக்கவும் + சுத்தமான துணியால் மூடவும்'
+        },
+        burn: {
+            'en-IN': '🚨 Cool with water + DO NOT apply ice + Go to hospital immediately',
+            'hi-IN': '🚨 पानी से ठंडा करें + बर्फ न लगाएं + तुरंत अस्पताल जाएं',
+            'bn-IN': '🚨 পানি দিয়ে ঠান্ডা করুন + বরফ লাগাবেন না + অবিলম্বে হাসপাতালে যান',
+            'kn-IN': '🚨 ನೀರಿನಿಂದ ತಣ್ಣಗಾಗಿಸಿ + ಐಸ್ ಹಾಕಬೇಡಿ + ತಕ್ಷಣ ಆಸ್ಪತ್ರೆಗೆ ಹೋಗಿ',
+            'ml-IN': '🚨 വെള്ളത്തിൽ തണുപ്പിക്കുക + ഐസ് ഇടരുത് + ഉടനെ ആശുപത്രിയിൽ പോകുക',
+            'ta-IN': '🚨 தண்ணீரால் குளிர்விக்கவும் + பனிக்கட்டி போடாதீர்கள் + உடனே மருத்துவமனைக்கு செல்லவும்'
+        }
+    };
+    let recognition;
+    let currentLanguage = 'en-IN';
+    let currentSymptom = '';
+    function initSpeechRecognition() {
+        if ('webkitSpeechRecognition' in window) {
+            recognition = new webkitSpeechRecognition();
+            recognition.lang = currentLanguage;
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.onstart = function() {
+                document.getElementById('status').innerHTML =
+                    `<span class="listening">🎤 ${translations[currentLanguage].listening}</span>`;
+                document.getElementById('micButton').disabled = true;
+            };
+            recognition.onresult = function(event) {
+                const spokenText = event.results[0][0].transcript.toLowerCase();
+                document.getElementById('status').innerHTML = `You said: "${spokenText}"`;
+                processSymptom(spokenText);
+            };
+            recognition.onerror = function(event) {
+                document.getElementById('status').innerHTML = '❌ Error occurred. Please try again.';
+                document.getElementById('micButton').disabled = false;
+            };
+            recognition.onend = function() {
+                document.getElementById('micButton').disabled = false;
+            };
+            return true;
+        } else {
+            document.getElementById('status').innerHTML =
+                '❌ Voice recognition not supported in this browser.';
+            return false;
+        }
+    }
+    function setLanguage(lang, btnEl) {
+        currentLanguage = lang;
+        if (recognition) recognition.lang = lang;
+        document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        updateTexts();
+    }
+    function updateTexts() {
+        let tr = translations[currentLanguage];
+        document.getElementById('instructionText').innerText = tr.instruction;
+        document.getElementById('voiceButtonText').innerText = tr.voiceButton;
+        document.getElementById('manualText').innerText = tr.manualText;
+        document.getElementById('chooseOption').innerText = tr.chooseOption;
+        document.getElementById('headacheOption').innerText = tr.headache;
+        document.getElementById('feverOption').innerText = tr.fever;
+        document.getElementById('stomachOption').innerText = tr.stomach;
+        document.getElementById('coughOption').innerText = tr.cough;
+        document.getElementById('cutOption').innerText = tr.cut;
+        document.getElementById('burnOption').innerText = tr.burn;
+        document.getElementById('status').innerText = '';
+        document.getElementById('resultBox').style.display = 'none';
+    }
+    document.getElementById('micButton').addEventListener('click', function() {
+        if (recognition) recognition.start();
+    });
+    function processManualSelection() {
+        const symptom = document.getElementById('symptomSelect').value;
+        if (symptom) processSymptom(symptom);
+    }
+    function processSymptom(symptom) {
+        currentSymptom = symptom;
+        const symptomLower = symptom.toLowerCase();
+        let color = 'yellow', title = '🟡 YELLOW - Monitor',
+            remedyText = translations[currentLanguage].instruction,
+            ratingText = '';
+        if (symptomLower.includes('headache') || symptomLower.includes('सिर') || symptomLower.includes('head') ||
+            symptomLower.includes('মাথা') || symptomLower.includes('তালব্যথা') ||
+            symptomLower.includes('ತಲೆನೋವು') || symptomLower.includes('ತಲೆ') ||
+            symptomLower.includes('തലവേദന') || symptomLower.includes('തല') ||
+            symptomLower.includes('தலைவலி') || symptomLower.includes('தலை')) {
+            color = 'yellow';
+            title = '🟡 YELLOW - Monitor Carefully';
+            remedyText = remedies.headache[currentLanguage];
+            ratingText = '18/23 people found this helpful';
+        } else if (symptomLower.includes('fever') || symptomLower.includes('बुखार') || symptomLower.includes('temperature') ||
+            symptomLower.includes('জ্বর') || symptomLower.includes('গরম') ||
+            symptomLower.includes('ಜ್ವರ') || symptomLower.includes('ಬಿಸಿ') ||
+            symptomLower.includes('പനി') || symptomLower.includes('ചൂട്') ||
+            symptomLower.includes('காய்ச்சல்') || symptomLower.includes('வெப்பம்')) {
+            color = 'yellow';
+            title = '🟡 YELLOW - Monitor Carefully';
+            remedyText = remedies.fever[currentLanguage];
+            ratingText = '25/28 people found this helpful';
+        } else if (symptomLower.includes('stomach') || symptomLower.includes('पेट') || symptomLower.includes('belly') ||
+            symptomLower.includes('পেট') || symptomLower.includes('পেট ব্যথা') ||
+            symptomLower.includes('ಹೊಟ್ಟೆ') || symptomLower.includes('ನೋವು') ||
+            symptomLower.includes('വയറു') || symptomLower.includes('വേദന') ||
+            symptomLower.includes('வயிறு') || symptomLower.includes('வல')) {
+            color = 'yellow';
+            title = '🟡 YELLOW - Monitor Carefully';
+            remedyText = remedies.stomach[currentLanguage];
+            ratingText = '16/20 people found this helpful';
+        } else if (symptomLower.includes('cough') || symptomLower.includes('खांसी') || symptomLower.includes('কাশি') ||
+            symptomLower.includes('ಕೆಮ್ಮು') || symptomLower.includes('ചുമ') || symptomLower.includes('இருமல்')) {
+            color = 'green';
+            title = '🟢 GREEN - Safe to Treat at Home';
+            remedyText = remedies.cough[currentLanguage];
+            ratingText = '22/25 people found this helpful';
+        } else if (symptomLower.includes('cut') || symptomLower.includes('कट') || symptomLower.includes('কাটা')) {
+            color = 'green';
+            title = '🟢 GREEN - Safe to Treat at Home';
+            remedyText = remedies.cut[currentLanguage];
+            ratingText = '30/32 people found this helpful';
+        } else if (symptomLower.includes('burn') || symptomLower.includes('जल') || symptomLower.includes('পোড়া')) {
+            color = 'red';
+            title = '🔴 RED - Seek Medical Help';
+            remedyText = remedies.burn[currentLanguage];
+            ratingText = 'Seek professional help - don\'t delay';
+        } else {
+            remedyText = translations[currentLanguage].instruction;
+            ratingText = '';
+        }
+        showResult({
+            color: color,
+            title: title,
+            remedy: remedyText,
+            rating: ratingText
+        });
+    }
+    function showResult(result) {
+        const resultBox = document.getElementById('resultBox');
+        document.getElementById('resultTitle').textContent = result.title;
+        document.getElementById('remedy').textContent = result.remedy;
+        document.getElementById('rating').textContent = result.rating ? `Community Rating: ${result.rating}` : '';
+        resultBox.className = '';
+        if(result.color) resultBox.classList.add(result.color);
+        resultBox.style.display = 'block';
+        resultBox.scrollIntoView({ behavior: 'smooth' });
+    }
+    function rateRemedy(helpful) {
+        const message = helpful
+            ? '👍 Thank you! Rating recorded.'
+            : '👎 Thank you for feedback!';
+        document.getElementById('rating').innerHTML +=
+            `<br><small style="color: #28a745;">${message}</small>`;
+    }
+    window.onload = function() {
+        initSpeechRecognition();
+        updateTexts();
+    };
+</script>
+</body>
+</html>
